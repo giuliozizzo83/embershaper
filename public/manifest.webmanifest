@@ -1,0 +1,17 @@
+{
+  "name": "EmberShaper",
+  "short_name": "EmberShaper",
+  "description": "Scheda personaggio e character builder per D&D 5e 2014.",
+  "lang": "it-IT",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f7f3eb",
+  "theme_color": "#111827",
+  "icons": [
+    { "src": "/icons/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

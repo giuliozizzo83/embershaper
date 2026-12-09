@@ -1,0 +1,12 @@
+// English PHB entries previously duplicated only to extend the Artificer list.
+// Keep this small map for backwards-compatible migration of saved spell names.
+export const spellNameAliases:Record<string,string>={
+  "Acid Splash":"Spruzzo Acido","Dancing Lights":"Luci danzanti","Fire Bolt":"Dardo di fuoco","Guidance":"Guida","Light":"Luce","Mage Hand":"Mano magica","Mending":"Riparare","Message":"Messaggio","Poison Spray":"Spruzzo velenoso","Prestidigitation":"Prestidigitazione","Ray of Frost":"Raggio di gelo","Resistance":"Resistenza","Shocking Grasp":"Stretta folgorante","Spare the Dying":"Risparmiare i Morenti","Thorn Whip":"Frusta di Spine",
+  "Alarm":"Allarme","Cure Wounds":"Cura ferite","Detect Magic":"Individuazione del magico","Disguise Self":"Camuffare se stesso","Expeditious Retreat":"Ritirata rapida","Faerie Fire":"Luminescenza","False Life":"Vita falsata","Feather Fall":"Caduta morbida","Grease":"Unto","Identify":"Identificare","Jump":"Saltare","Longstrider":"Passo veloce","Purify Food and Drink":"Purificare cibo e bevande","Sanctuary":"Santuario",
+  "Aid":"Aiuto","Alter Self":"Alterare se stesso","Arcane Lock":"Serratura arcana","Blur":"Sfocatura","Continual Flame":"Fiamma perenne","Darkvision":"Scurovisione","Enhance Ability":"Caratteristica potenziata","Enlarge/Reduce":"Ingrandire/Ridurre","Heat Metal":"Riscaldare il metallo","Invisibility":"Invisibilità","Lesser Restoration":"Ristorare inferiore","Levitate":"Levitazione","Magic Mouth":"Bocca magica","Magic Weapon":"Arma magica","Protection from Poison":"Protezione dal Veleno","Rope Trick":"Trucco della corda","See Invisibility":"Vedere invisibilità","Spider Climb":"Movimenti del ragno","Web":"Ragnatela",
+  "Blink":"Intermittenza","Create Food and Water":"Creare cibo e acqua","Dispel Magic":"Dissolvi magie","Elemental Weapon":"Arma Elementale","Fly":"Volare","Glyph of Warding":"Glifo di interdizione","Haste":"Velocità","Protection from Energy":"Protezione dall’Energia","Revivify":"Rinascita","Water Breathing":"Respirare sott’Acqua","Water Walk":"Camminare sull’Acqua",
+  "Arcane Eye":"Occhio arcano","Fabricate":"Fabbricare","Freedom of Movement":"Libertà di movimento","Stone Shape":"Modellare Pietra","Stoneskin":"Pelle di pietra",
+  "Animate Objects":"Animare oggetti","Creation":"Creazione","Greater Restoration":"Ristorare superiore","Wall of Stone":"Muro di pietra"
+};
+
+export const canonicalSpellName=(name:string)=>spellNameAliases[name]||name;

@@ -1,0 +1,14 @@
+Spencerian Script / Script.ttf
+
+Source:
+https://site.xavier.edu/polt/typewriters/spencerianscript.html
+
+Author collection and license statement:
+https://site.xavier.edu/polt/typewriters/tw-fonts.html
+
+The author, Richard Polt, makes the fonts in this collection available under
+the Creative Commons CC0 public domain dedication. The font may be copied,
+embedded, adapted, and redistributed, including for commercial purposes.
+
+CC0 1.0:
+https://creativecommons.org/publicdomain/zero/1.0/
