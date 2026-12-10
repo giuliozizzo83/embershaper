@@ -496,7 +496,11 @@ export function slotsFor(classKey: string, level: number, subclass = ""): number
 export function multiclassSlots(primaryKey: string, primaryLevel: number, secondaryKey = "", secondaryLevel = 0, primarySubclass = "", secondarySubclass = ""): { standard: number[]; pact: number[] } {
   const entries = [{key:primaryKey,level:primaryLevel,subclass:primarySubclass}, ...(secondaryKey && secondaryLevel > 0 ? [{key:secondaryKey,level:secondaryLevel,subclass:secondarySubclass}] : [])];
   const pactEntry = entries.find(entry => casterTypeFor(entry.key,entry.subclass) === "pact");
-  const activeEntries = entries.filter(entry => hasSpellcastingFor(entry.key, entry.level, entry.subclass));
+  // Pact Magic is not the Spellcasting feature (PHB 2014, p. 164): a Warlock
+  // never counts towards the combined multiclass table.
+  const activeEntries = entries.filter(entry =>
+    casterTypeFor(entry.key, entry.subclass) !== "pact" &&
+    hasSpellcastingFor(entry.key, entry.level, entry.subclass));
   // A single Spellcasting source keeps its own class table. The combined
   // table is reserved for characters with multiple active Spellcasting sources.
   if (activeEntries.length <= 1) {
