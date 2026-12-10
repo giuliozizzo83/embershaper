@@ -12,7 +12,8 @@
     "test:pwa": "node scripts/test-pwa-build.mjs && node scripts/test-service-worker-runtime.mjs",
     "lint": "eslint . --ignore-pattern dist --ignore-pattern .next",
     "db:generate": "drizzle-kit generate",
-    "deploy": "pnpm run build && wrangler deploy"
+    "deploy": "pnpm run build && wrangler deploy",
+    "test": "node --test --experimental-strip-types --no-warnings \"tests/*.test.ts\""
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

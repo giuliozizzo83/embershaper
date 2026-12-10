@@ -162,6 +162,11 @@ import {
 } from "./species-rules";
 import { flexibleSpeciesKeys } from "./official-species";
 import {
+  loadCharacterCollection,
+  safeSetItem,
+  saveCharacterCollection,
+} from "./character-storage";
+import {
   attacksPerActionFor,
   classProgressionMetrics,
   proficiencyBonusForLevel,
@@ -3443,6 +3448,46 @@ export default function Home() {
   const [importError, setImportError] = useState("");
   const [importDialogOpen, setImportDialogOpen] = useState(false);
   const [hydrated, setHydrated] = useState(false);
+  const [storageLocked, setStorageLocked] = useState(false);
+  const storageWarningShownRef = useRef(false);
+  const notifyStorageRecovery = (recovery: {
+    key: string;
+    raw: string;
+    unreadable: number;
+  }) => {
+    const what =
+      recovery.unreadable === 1
+        ? "Un personaggio salvato non è leggibile"
+        : `${recovery.unreadable} personaggi salvati non sono leggibili`;
+    window.setTimeout(() => {
+      const wantsCopy = window.confirm(
+        `${what} e non è stato caricato. Gli altri personaggi sono al sicuro e i dati originali sono stati conservati in questo browser.\n\nVuoi scaricare subito una copia dei dati originali?`,
+      );
+      if (!wantsCopy) return;
+      try {
+        const blob = new Blob([recovery.raw], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `${recovery.key}.json`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch {
+        // Il download non è disponibile: i dati restano comunque nel browser.
+      }
+    }, 0);
+  };
+  const notifyStorageWriteFailure = () => {
+    if (storageWarningShownRef.current) return;
+    storageWarningShownRef.current = true;
+    window.setTimeout(() => {
+      window.alert(
+        "Non riesco a salvare i personaggi in questo browser: la memoria potrebbe essere piena o bloccata. Esporta subito un backup dei personaggi per non perdere le modifiche.",
+      );
+    }, 0);
+  };
   const [isOffline, setIsOffline] = useState(false);
   const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
   const importFileRef = useRef<HTMLInputElement>(null);
@@ -3617,14 +3662,19 @@ export default function Home() {
   useEffect(() => {
     // Inizializzazione intenzionale di una preferenza persistente del browser.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setBackupPromptEnabled(
-      localStorage.getItem("embershaper-backup-prompt-enabled") !== "false",
-    );
+    let storedPreference: string | null = null;
+    try {
+      storedPreference = localStorage.getItem("embershaper-backup-prompt-enabled");
+    } catch {
+      storedPreference = null;
+    }
+    setBackupPromptEnabled(storedPreference !== "false");
   }, []);
 
   useEffect(() => {
     if (backupPromptEnabled === null) return;
-    localStorage.setItem(
+    safeSetItem(
+      localStorage,
       "embershaper-backup-prompt-enabled",
       String(backupPromptEnabled),
     );
@@ -3854,69 +3904,46 @@ export default function Home() {
         };
       };
       normalizeCharacterRef.current = normalize;
-      const rawCollection = localStorage.getItem("arcana-sheet-characters-v2");
-      const activeId = localStorage.getItem("arcana-sheet-active-character");
-      if (rawCollection !== null) {
-        const parsed = JSON.parse(rawCollection) as SavedCharacter[];
-        if (Array.isArray(parsed)) {
-          if (!parsed.length) {
-            // Initial client hydration from persistent storage.
-            // eslint-disable-next-line react-hooks/set-state-in-effect
-            setSavedCharacters([]);
-            setCharacterId("");
-            setCharacter(blankCharacter());
-            setActiveTab("library");
-            setHydrated(true);
-            return;
-          }
-          const collection = parsed.map((item) => ({
-            ...item,
-            character: normalize(item.character),
-          }));
-          const active =
-            collection.find((item) => item.id === activeId) || collection[0];
-          setSavedCharacters(collection);
-          setCharacterId(active.id);
-          setCharacter(active.character);
-          restoreCreationDraft(active);
-          setHydrated(true);
-          return;
-        }
-      }
-      const legacy = localStorage.getItem("arcana-sheet-character");
-      if (legacy) {
-        const migrated = normalize(JSON.parse(legacy));
-        const first: SavedCharacter = {
-          id: "personaggio-migrato",
-          name: migrated.name || "Personaggio",
-          updatedAt: new Date().toISOString(),
-          character: migrated,
-        };
-        setSavedCharacters([first]);
-        setCharacterId(first.id);
-        setCharacter(migrated);
-      } else {
+      const loaded = loadCharacterCollection<Character>(
+        localStorage,
+        (raw) => normalize(raw as Partial<Character>),
+      );
+      if (loaded.recovery) notifyStorageRecovery(loaded.recovery);
+      const collection = loaded.records as SavedCharacter[];
+      if (!collection.length) {
+        // Initial client hydration from persistent storage.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setSavedCharacters([]);
         setCharacterId("");
         setCharacter(blankCharacter());
         setActiveTab("library");
+        setHydrated(true);
+        return;
       }
+      const active =
+        collection.find((item) => item.id === loaded.activeId) ||
+        collection[0];
+      setSavedCharacters(collection);
+      setCharacterId(active.id);
+      setCharacter(active.character);
+      if (!loaded.migratedFromLegacy) restoreCreationDraft(active);
     } catch {
+      // Errore imprevisto prima ancora di leggere i dati: non tocchiamo
+      // nulla in memoria e non abilitiamo il salvataggio automatico,
+      // così i personaggi già salvati restano intatti.
       setSavedCharacters([]);
       setCharacterId("");
       setCharacter(blankCharacter());
       setActiveTab("library");
+      setStorageLocked(true);
     }
     setHydrated(true);
   }, []);
   useEffect(() => {
-    if (!hydrated) return;
-    localStorage.setItem(
-      "arcana-sheet-characters-v2",
-      JSON.stringify(savedCharacters),
-    );
-    localStorage.setItem("arcana-sheet-active-character", characterId);
-  }, [savedCharacters, characterId, hydrated]);
+    if (!hydrated || storageLocked) return;
+    if (!saveCharacterCollection(localStorage, savedCharacters, characterId))
+      notifyStorageWriteFailure();
+  }, [savedCharacters, characterId, hydrated, storageLocked]);
 
   useEffect(() => {
     if (!hydrated || !creationMode || !characterId) return;
@@ -8073,8 +8100,6 @@ export default function Home() {
         mode === "replace" && target
           ? items.map((item) => (item.id === target.id ? record : item))
           : [...items, record];
-      localStorage.setItem("arcana-sheet-characters-v2", JSON.stringify(next));
-      localStorage.setItem("arcana-sheet-active-character", id);
       return next;
     });
     setCharacterId(id);
@@ -8259,8 +8284,6 @@ export default function Home() {
       const next = items.some((item) => item.id === characterId)
         ? items.map((item) => (item.id === characterId ? savedRecord : item))
         : [...items, savedRecord];
-      localStorage.setItem("arcana-sheet-characters-v2", JSON.stringify(next));
-      localStorage.setItem("arcana-sheet-active-character", characterId);
       return next;
     });
     if (options.askForBackup !== false && backupPromptEnabled !== false)
