@@ -134,3 +134,33 @@ test("storage che lancia in lettura non rompe il caricamento", () => {
   const result = loadCharacterCollection(storage, normalize, now);
   assert.equal(result.records.length, 0);
 });
+
+import {
+  UNSAVED_KEY,
+  clearUnsavedEdits,
+  readUnsavedEdits,
+  saveUnsavedEdits,
+} from "../app/character-storage.ts";
+
+test("copia di emergenza delle modifiche non salvate", () => {
+  const storage = new MemoryStorage();
+  assert.equal(readUnsavedEdits(storage), null);
+  assert.equal(saveUnsavedEdits("a", { name: "Nuovo" }, storage, now), true);
+  const pending = readUnsavedEdits(storage);
+  assert.equal(pending?.characterId, "a");
+  assert.deepEqual(pending?.character, { name: "Nuovo" });
+  // Non cancella la copia di un altro personaggio.
+  clearUnsavedEdits("b", storage);
+  assert.ok(readUnsavedEdits(storage));
+  clearUnsavedEdits("a", storage);
+  assert.equal(readUnsavedEdits(storage), null);
+  // La raccolta dei personaggi non viene toccata.
+  assert.equal(storage.getItem(COLLECTION_KEY), null);
+});
+
+test("copia di emergenza rovinata o senza id viene ignorata", () => {
+  const storage = new MemoryStorage();
+  storage.setItem(UNSAVED_KEY, "{rotto");
+  assert.equal(readUnsavedEdits(storage), null);
+  assert.equal(saveUnsavedEdits("", { name: "x" }, storage), false);
+});

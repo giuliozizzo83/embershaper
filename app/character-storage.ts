@@ -182,3 +182,85 @@ export function saveCharacterCollection(
   safeSetItem(storage, ACTIVE_KEY, activeId);
   return ok;
 }
+
+// --- Modifiche non salvate -------------------------------------------------
+// Copia di emergenza delle modifiche non ancora salvate, scritta quando la
+// pagina viene chiusa o messa in background. Non tocca mai la raccolta.
+
+export const UNSAVED_KEY = "embershaper-unsaved-edits";
+
+export type UnsavedEdits = {
+  characterId: string;
+  savedAt: string;
+  character: unknown;
+};
+
+function browserStorage(): StorageLike | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function saveUnsavedEdits(
+  characterId: string,
+  character: unknown,
+  storage: StorageLike | null = browserStorage(),
+  now: Date = new Date(),
+): boolean {
+  if (!characterId) return false;
+  let serialized: string;
+  try {
+    serialized = JSON.stringify({
+      characterId,
+      savedAt: now.toISOString(),
+      character,
+    } satisfies UnsavedEdits);
+  } catch {
+    return false;
+  }
+  return safeSetItem(storage, UNSAVED_KEY, serialized);
+}
+
+export function readUnsavedEdits(
+  storage: StorageLike | null = browserStorage(),
+): UnsavedEdits | null {
+  if (!storage) return null;
+  const raw = readItem(storage, UNSAVED_KEY);
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<UnsavedEdits>;
+    if (
+      typeof parsed?.characterId !== "string" ||
+      !parsed.characterId ||
+      !parsed.character ||
+      typeof parsed.character !== "object"
+    )
+      return null;
+    return {
+      characterId: parsed.characterId,
+      savedAt: typeof parsed.savedAt === "string" ? parsed.savedAt : "",
+      character: parsed.character,
+    };
+  } catch {
+    return null;
+  }
+}
+
+/** Cancella la copia; con characterId, solo se appartiene a quel personaggio. */
+export function clearUnsavedEdits(
+  characterId?: string,
+  storage: StorageLike | null = browserStorage(),
+): void {
+  if (!storage) return;
+  if (characterId !== undefined) {
+    const pending = readUnsavedEdits(storage);
+    if (pending && pending.characterId !== characterId) return;
+  }
+  try {
+    storage.removeItem(UNSAVED_KEY);
+  } catch {
+    // Memoria non disponibile: niente da cancellare.
+  }
+}

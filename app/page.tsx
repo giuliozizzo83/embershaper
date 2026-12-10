@@ -162,9 +162,12 @@ import {
 } from "./species-rules";
 import { flexibleSpeciesKeys } from "./official-species";
 import {
+  clearUnsavedEdits,
   loadCharacterCollection,
+  readUnsavedEdits,
   safeSetItem,
   saveCharacterCollection,
+  saveUnsavedEdits,
 } from "./character-storage";
 import {
   attacksPerActionFor,
@@ -5670,6 +5673,100 @@ export default function Home() {
   );
   const hasUnsavedChanges =
     hydrated && (!savedVersion || savedFingerprint !== characterFingerprint);
+  // Modifiche a un personaggio già salvato che andrebbero perse chiudendo la
+  // pagina. La creazione guidata è esclusa: salva già da sola una bozza.
+  const hasUnsavedEdits =
+    hydrated &&
+    !creationMode &&
+    !!characterId &&
+    !!savedVersion &&
+    savedFingerprint !== characterFingerprint;
+  const unsavedEditsRef = useRef({ active: false, characterId, character });
+  const unsavedRecoveryCheckedRef = useRef(false);
+  unsavedEditsRef.current = {
+    active: hasUnsavedEdits,
+    characterId,
+    character,
+  };
+
+  // Avviso del browser quando si chiude o si ricarica la pagina con modifiche
+  // non salvate (computer e Android; iPhone e iPad lo ignorano).
+  useEffect(() => {
+    if (!hasUnsavedEdits) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [hasUnsavedEdits]);
+
+  // Copia di emergenza: se l'app viene chiusa o messa in background con
+  // modifiche non salvate (tipico sul telefono), le conserviamo per proporle
+  // alla riapertura. Non sostituisce il salvataggio: va sempre confermata.
+  useEffect(() => {
+    if (!hydrated) return;
+    const stash = () => {
+      const current = unsavedEditsRef.current;
+      if (current.active) saveUnsavedEdits(current.characterId, current.character);
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") stash();
+    };
+    window.addEventListener("pagehide", stash);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", stash);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [hydrated]);
+  useEffect(() => {
+    if (!hydrated || hasUnsavedEdits || !unsavedRecoveryCheckedRef.current) return;
+    clearUnsavedEdits(characterId);
+  }, [hydrated, hasUnsavedEdits, characterId]);
+
+  // Alla riapertura: proponi di recuperare le modifiche non salvate.
+  useEffect(() => {
+    if (!hydrated || unsavedRecoveryCheckedRef.current) return;
+    unsavedRecoveryCheckedRef.current = true;
+    const pending = readUnsavedEdits();
+    if (!pending) return;
+    const record = savedCharacters.find((item) => item.id === pending.characterId);
+    const normalize = normalizeCharacterRef.current;
+    if (!record || !normalize) {
+      clearUnsavedEdits();
+      return;
+    }
+    let restored: Character;
+    try {
+      restored = normalize(pending.character as Partial<Character>);
+    } catch {
+      clearUnsavedEdits();
+      return;
+    }
+    if (JSON.stringify(restored) === JSON.stringify(record.character)) {
+      clearUnsavedEdits();
+      return;
+    }
+    const when = new Date(pending.savedAt);
+    const whenText = Number.isNaN(when.getTime())
+      ? ""
+      : ` del ${when.toLocaleDateString("it-IT")} alle ${when.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" })}`;
+    window.setTimeout(() => {
+      const recover = window.confirm(
+        `Hai delle modifiche non salvate a «${record.name}»${whenText}.\n\nVuoi recuperarle? Dopo dovrai premere «Salva» per tenerle.`,
+      );
+      if (!recover) {
+        clearUnsavedEdits();
+        return;
+      }
+      setCharacterId(record.id);
+      setCharacter(restored);
+      setCreationMode(false);
+      setActiveTab("sheet");
+    }, 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hydrated]);
   const preparedForActiveClasses = useMemo(
     () => [
       ...new Set([
